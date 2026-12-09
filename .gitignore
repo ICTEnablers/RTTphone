@@ -1,0 +1,11 @@
+# Byggkatalog och IDE-filer
+/build/
+/out/
+.vs/
+*.user
+CMakeUserPresets.json
+CMakeLists.txt.user
+*.autosave
+
+# Loggar
+*.log

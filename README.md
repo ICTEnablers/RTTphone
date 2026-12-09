@@ -1,51 +1,56 @@
-# RTTphone 0.2.0
+# RTTphone
 
-SIP-telefon för Windows 11 med ljud, **realtidstext** (**RFC 4103 / T.140**), **TLS**, **SRTP** och
-**STUN**, byggd på **PJSIP/PJMEDIA** med **Qt 6**-gränssnitt. (Tidigare namn: RttPhone.)
+A SIP softphone for Windows 11 with audio, **real-time text** (**RFC 4103 / T.140**), **TLS**, **SRTP** and **STUN**.
+Built on **PJSIP/PJMEDIA** with a **Qt 6** user interface.
 
-Licens: **GNU GPL v3 eller senare** (`GPL-3.0-or-later`). Lägg licenstexten i `COPYING`.
+Copyright (C) 2026 Erik Zetterström
 
-## Funktioner
+## License
 
-- Registrering (digest), UDP, TCP och **TLS** (Schannel), inkommande/utgående samtal
-- **Ljudcodecs**: alla som ditt pjproject-bygge innehåller (G.711 PCMU/PCMA, G.722, GSM, iLBC,
-  Speex, L16 m.fl.). Välj och prioritera under Inställningar → Ljud. G.711 sköts av egen kod,
-  övriga via PJMEDIA:s codecs. DTMF (RFC 4733) med knappsats i fönstret.
-- **SRTP** (SDES, AES_CM_128_HMAC_SHA1_80/_32) för både ljud och text: Av / Valfritt / Obligatoriskt
-- **STUN** för SIP (UDP) och media; används bara om "Annonserad lokal IP" är tom och motparten
-  inte finns på lokalnätet
-- Realtidstext T.140 med RED, 300 ms buffring, BOM i början av strömmen
-- Statusraden visar transport, codec och om samtalet är krypterat
+RTTphone is free software, licensed under the **GNU General Public License, version 3 or (at your option) any later version** (`GPL-3.0-or-later`). See [`COPYING`](COPYING) for the full text. The program comes with **no warranty**.
 
-## Bygga
+**PJSIP/pjproject and Qt are not included in this repository.** They are downloaded and built separately (see below) and remain under their own licenses.
 
-1. Kopiera `docs/config_site.h` till `pjproject/pjlib/include/pj/config_site.h` och **bygg om
-   pjproject helt** (Release | x64). Den nya filen slår på Schannel-TLS och SRTP.
-   Bygg även third_party-projekten (srtp, gsm, ilbc, speex ...) – de ingår i `pjproject-vs14.sln`.
-2. CMake som tidigare:
+## Features
+
+- Registration (digest authentication), UDP, TCP and **TLS** (Windows Schannel), incoming and outgoing calls
+- **Audio codecs**: everything your pjproject build contains (G.711 PCMU/PCMA, G.722, GSM, iLBC, Speex, L16, ...). Choose and order them under Settings → Audio. G.711 uses built-in code; the other codecs go through PJMEDIA.
+- DTMF (RFC 4733) with an on-screen keypad
+- **SRTP** (SDES key exchange, AES_CM_128_HMAC_SHA1_80/_32) for audio and text: Off / Optional / Required
+- **STUN** for SIP (UDP) and media. It is used only when "Advertised local IP" is empty and the peer is not on a local network.
+- Real-time text (T.140) with RED redundancy, 300 ms buffering and a BOM at the start of the stream
+- The status bar shows transport, codec and whether the call is encrypted
+
+## Building (Windows)
+
+Requirements: Visual Studio 2022 or later (C++), CMake 3.21 or later, Qt 6 (MSVC 64-bit), and pjproject (tested with 2.17).
+
+1. Download pjproject from <https://github.com/pjsip/pjproject> and copy `docs/config_site.h` to `pjproject/pjlib/include/pj/config_site.h`. This enables Schannel TLS and SRTP.
+2. Build pjproject completely (**Release | x64**) from `pjproject-vs14.sln`. The UWP/WinRT sample projects may fail; they are not needed. The third-party projects (srtp, gsm, ilbc, speex, ...) are part of the solution.
+3. Build RTTphone:
 
 ```
-cmake -S . -B build -DPJPROJECT_ROOT=D:/pjproject-2.17 -DCMAKE_PREFIX_PATH=D:/Qt/6.x.x/msvc2022_64
+cmake -S . -B build -DPJPROJECT_ROOT=C:/src/pjproject -DCMAKE_PREFIX_PATH=C:/Qt/6.x.x/msvc2022_64
 cmake --build build --config Release
 ```
 
-Nytt i CMakeLists.txt: RC/qrc (ikon, versionsinfo), include-kataloger för libsrtp, extra
-länkbibliotek `secur32 crypt32 ncrypt bcrypt`. Programfilen heter nu `RTTphone.exe`.
-Sparade inställningar behålls (samma registernyckel).
+The executable is `build/Release/RTTphone.exe`. `windeployqt` runs automatically after the build.
+If your pjproject `.lib` files are named differently, adjust `PJ_LIB_SUFFIX` in `CMakeLists.txt`.
 
-## Användning
+Rebuild RTTphone with `--clean-first` whenever pjproject's `config_site.h` changes.
 
-- **TLS**: välj transport TLS, ange vanligtvis serverns TLS-port i domänfältet (t.ex. `sip.example.com:5061`).
-  Självsignerat servercertifikat: avmarkera "Verifiera servercertifikat" eller ange CA-fil.
-  Inkommande TLS kräver eget certifikat + nyckel (TLS-lyssnaren använder SIP-port + 1).
-- **SRTP**: kombinera med TLS (nycklarna skickas i SDP). Asterisk: `media_encryption=sdes`.
-- **STUN**: t.ex. `stun.l.google.com:19302`.
-- Ändrade inställningar startar om SIP-stacken (pågående samtal avslutas).
-- SIP-logg: `%TEMP%\rttphone-pjsip.log`.
+## Usage
 
-## Kända begränsningar
+- **Account:** Settings → Account. Enter user, password and domain. Call a number or `sip:name@domain`. The "Your text" field is enabled when the peer has negotiated T.140.
+- **TLS:** choose transport TLS and usually put the server's TLS port in the domain field (for example `sip.example.com:5061`). For a self-signed server certificate, clear "Verify server certificate" or provide a CA file. Incoming TLS needs your own certificate and key; the TLS listener uses the SIP port + 1.
+- **SRTP:** use it together with TLS, since keys are exchanged in the SDP. On Asterisk: `media_encryption=sdes`.
+- **STUN:** for example `stun.l.google.com:19302`.
+- Saving settings restarts the SIP stack; an ongoing call is ended.
+- SIP log: `%TEMP%\rttphone-pjsip.log`.
 
-- Nya funktioner (TLS/SRTP/STUN/codecs) är kompileringskontrollerade mot pjproject 2.17 men
-  ännu inte provkörda på Windows; skicka loggarna om något beter sig fel.
-- Ingen DNS-SRV, ingen ICE, ingen DTLS-SRTP.
-- Lösenordet sparas i klartext i registret.
+## Known limitations
+
+- TLS, SRTP, STUN and the extra codecs are compile-checked but have had limited testing. Please report problems together with the log file.
+- No DNS SRV, no ICE, no DTLS-SRTP, no video.
+- The password is stored in clear text in the Windows registry.
+- Only Windows is supported at the moment (macOS may follow).
